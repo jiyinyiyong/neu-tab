@@ -240,7 +240,7 @@
             add-watch! *reel :changes $ fn (r p) (render-app!)
             listen-devtools! |a on-control!
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
-            timeout-call 60 persist-storage!
+            calcit.js/timeout-call 60 persist-storage!
             browser/set-interval!
               fn () $ dispatch! $ app.types/Op :tick
                 :timestamp $ shared/date-now-snapshot
