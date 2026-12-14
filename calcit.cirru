@@ -48,7 +48,9 @@
         'comp-time $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-time (x)
             let
-                now $ js-cast (dayjs x) 'app.ffi/DayjsValue
+                now $
+                  js-cast dayjs $ Fn Number (-> app.ffi/DayjsValue) (:features :js-ffi)
+                  , x
               div
                 {} $ :style $ merge ui/row
                   {} (:font-family ui/font-fancy)
@@ -133,7 +135,7 @@
         'css-name-icon $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-name-icon
             {} $ |$0 $ merge ui/center
-              {} (:width 80) (:height 80) (:font-size 60) (:border-radius |12px)
+              {} (:width |80px) (:height |80px) (:font-size |60px) (:border-radius |12px)
                 :color $ hsl 0 0 100
                 :background-color $ hsl 160 30 70
                 :font-family ui/font-fancy
@@ -234,7 +236,10 @@
             match
               browser/storage-get $ :storage-key config/site
               (:some raw)
-                dispatch! $ app.types/Op :hydrate-storage $ schema/decode-store (parse-cirru-edn raw)
+                match (try-parse-cirru-edn-as raw app.types/StoreData)
+                  (:ok parsed)
+                    dispatch! $ app.types/Op :hydrate-storage parsed
+                  (:err _) &unit
               (:none) &unit
             render-app!
             add-watch! *reel :changes $ fn (r p) (render-app!)
@@ -310,18 +315,14 @@
         'decode-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-store (data)
             decode-map-as
-              if (struct? data) (&struct:to-map data) data
+              match (try-struct->map data)
+                (:some m) m
+                (:none) data
               , 'app.types/StoreData
           :examples $ []
           :schema $ quote $ Fn Dynamic (-> app.types/StoreData) (:open :decode)
         'new-reel $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn new-reel ()
-            let
-                initial $ &struct:to-map $ typed/new-reel store
-                store-map $ &struct:to-map store
-              decode-map-as
-                -> initial (assoc :base store-map) (assoc :store store-map)
-                reel.typed/State app.types/Op app.types/StoreData
+          :code $ quote $ defn new-reel () (typed/new-reel store)
           :examples $ []
           :schema $ quote $ Fn
             -> $ typed/State app.types/Op app.types/StoreData
@@ -385,9 +386,12 @@
           :code $ quote $ defstruct SiteConfig (:dev-ui String) (:release-ui String) (:local-ui String) (:cdn-url String) (:title String) (:icon String) (:local-icon String) (:storage-key String)
           :examples $ []
           :schema $ quote StructDef
+        'StateValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StateValue Bool Number String Tag (List StateValue) (Map respo.schema/CoordKey StateValue)
+          :examples $ []
         'StoreData $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct StoreData
-            :states $ Map Dynamic Dynamic
+            :states $ Map respo.schema/CoordKey app.types/StateValue
             :content String
             :time Number
           :examples $ []
